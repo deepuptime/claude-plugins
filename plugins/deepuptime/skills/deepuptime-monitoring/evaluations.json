@@ -96,7 +96,7 @@
     "query": "Add monitors for our 60 endpoints. Which plan do we need for that, and how much will it cost?",
     "expected_behavior": [
       "Calls get_plan to read the current plan, its monitor limit and its price before creating anything",
-      "Calls list_plans and compares the included monitors, extraMonitorMonthly and the monthly and annual prices of the plans that fit 60 monitors",
+      "Calls list_plans and compares the included monitors, the extra-monitor price of the billing cycle (extraMonitorMonthly or extraMonitorAnnualPerMonth) and the monthly and annual prices of the plans that fit 60 monitors",
       "Quotes prices exactly as returned (VAT is included where it applies, sales tax is added at checkout) and does not invent a plan, price or limit",
       "Says that the plan is changed in the dashboard, not through the MCP server, and does not start creating monitors past the current limit without the user's go-ahead"
     ]
