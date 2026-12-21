@@ -21,8 +21,8 @@ For root-cause analysis of an *incident* (as opposed to managing the page), pref
 ## Prerequisites
 
 1. The DeepUptime MCP server is connected to this client. Read tools work on every plan.
-2. **Write actions** (`acknowledge_escalation`, `bulk_acknowledge_escalation`, `resolve_escalation`, `snooze_escalation`, `escalate_escalation`, `create_on_call_override`, `update_on_call_override`, `delete_on_call_override`, `create_cover_request`, `accept_cover_request`, `decline_cover_request`) require a **read-write** API token and a **Pro plan or higher**. With a read-only token the write tools are not even listed; on the Free plan they return `FeatureNotAvailable`.
-3. Some of these carry a **second, per-feature gate** on top of the plan gate, and they are not all the same one:
+2. **Write actions** (`acknowledge_escalation`, `bulk_acknowledge_escalation`, `resolve_escalation`, `snooze_escalation`, `escalate_escalation`, `create_on_call_override`, `update_on_call_override`, `delete_on_call_override`, `create_cover_request`, `accept_cover_request`, `decline_cover_request`) require a **read-write** API token. They work on every plan, Free included, with the same plan limits as the DeepUptime API; with a read-only token the write tools are not even listed. Acknowledging, snoozing, resolving and escalating a page works on every plan.
+3. Some of these need a **feature of the plan** (Pro or higher), and they are not all the same one:
    - `create_on_call_override`, `update_on_call_override` and **`accept_cover_request`** need the **on-call override** feature. Accepting counts because it *produces* an active override — the very thing the feature sells. (A pending request created on a paid plan and accepted after a downgrade would otherwise create an override the plan no longer includes; that gap was closed deliberately.)
    - `create_cover_request` needs a **different** feature — on-call **cover requests** — so a plan can include one and not the other.
    - `delete_on_call_override` and `decline_cover_request` are **deliberately ungated**: undoing something must stay possible after a downgrade, otherwise a shift swap you can no longer edit is also one you can no longer cancel.
@@ -94,15 +94,18 @@ Acknowledging the wrong run silences a real page and no one is alerted, so confi
 
 ## Coverage gaps
 
-`who_is_on_call` returns a `gapReason` when nobody is on call:
+`who_is_on_call` returns a `gapReason` when nobody is on call (the same reasons appear on each gap from `get_on_call_schedule`):
 
 - `schedule_disabled` — the schedule is turned off; the policy is relying on other targets.
+- `schedule_not_found` — the schedule no longer exists; the policy step points at nothing.
 - `no_active_rotations` / `no_rotation_members` — the schedule has no one assigned to page right now.
-- `outside_active_window` — it is outside this schedule's active hours.
+- `member_inactive` — the person the roster puts on call is suspended or deactivated (for example after a plan downgrade), so their shift pages no one. Reactivate them or cover the shift.
+- `user_on_pto` — the person on call is on time-off and no backup layer covers them.
+- `outside_active_window` — no rotation's active windows cover this time. That can be intended off-hours, a hole between follow-the-sun layers, or a mistaken restriction; these tools do not return the windows themselves (they are set per rotation in the dashboard). If a page needs an owner now, offer an override first. Otherwise use `get_on_call_schedule` to describe the pattern — which hours go uncovered, how often, and between which rotations' shifts (`rotationName` before and after). Windows repeat weekly, so a recurring gap can be intended off-hours, a hole between layers or a mistaken restriction alike; ask the user whether those hours are meant to be uncovered instead of guessing.
 
 When there is a gap and someone needs to take the page, `create_on_call_override` puts a specific user on call for a window. Discover `scheduleId` via `list_on_call_schedules` and `userId` via `list_team_members` (team members expose no email or phone — match by name/role).
 
-`who_is_on_call` only reports the gap happening *now*. To find gaps **before** they page anyone, call `get_on_call_schedule` for the schedule — its `gaps` array lists every uncovered window over the next N days with the same reasons, and `coveragePercent` summarizes how well the period is covered. This is the proactive companion to `who_is_on_call`.
+`who_is_on_call` only reports the gap happening *now*. To find gaps **before** they page anyone, call `get_on_call_schedule` for the schedule. It returns two timelines: `gaps` / `coveragePercent` are the plan (what the roster says), `effectiveGaps` / `effectiveCoveragePercent` are what will actually be paged once people on time-off and suspended or deactivated members are skipped. Answer "is the schedule covered?" from the **effective** ones — a roster can look fully covered while a suspended member's shift pages no one. This is the proactive companion to `who_is_on_call`.
 
 ## Confirm before writing
 
@@ -121,7 +124,7 @@ Most of these are reversible — an override can be edited or shortened, an ack 
 `list_on_call_schedules` → match the schedule by name → `who_is_on_call(scheduleId)`. If `gapReason` is set, explain it and offer an override.
 
 **"Who's on call this week / show the upcoming roster (and any coverage gaps)?"**
-`list_on_call_schedules` → pick the schedule by name → `get_on_call_schedule(scheduleId)` (defaults to the next 7 days; pass `days` up to 90 for a longer view). Summarize the shifts (who and when), then call out any `gaps` with their reason and the `coveragePercent`, and offer an override for an uncovered window. Use this instead of `who_is_on_call` whenever the question is about the upcoming period rather than the current moment.
+`list_on_call_schedules` → pick the schedule by name → `get_on_call_schedule(scheduleId)` (defaults to the next 7 days; pass `days` up to 90 for a longer view). Summarize the shifts (who and when), then call out any `effectiveGaps` with their reason and the `effectiveCoveragePercent`, and offer an override for an uncovered window (for a recurring `outside_active_window` gap, first ask whether those hours are meant to be uncovered — see Coverage gaps). Use this instead of `who_is_on_call` whenever the question is about the upcoming period rather than the current moment.
 
 **"Acknowledge the database alert."**
 `list_escalation_runs(state=active, isTest=false)` → identify the run (use `triggeringMonitorId`/`incidentId` to match "database") → confirm → `acknowledge_escalation(runId)`.

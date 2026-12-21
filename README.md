@@ -30,4 +30,4 @@ With a read-only token the server lists only the read tools.
 | `deepuptime-monitoring` | Create monitors, suggest what to watch after a deploy, pause or resume checks, schedule maintenance windows, model monitor dependencies, and take incidents through to the postmortem. |
 | `deepuptime-on-call` | Find who is on call; acknowledge, snooze, resolve or escalate active pages; cover or swap a shift; and look into escalation runs and policies. |
 
-The skills ask before anything that changes who gets paged or what is monitored. Read tools work on every plan, including Free, except per-probe network diagnostics and incident analytics; those and the write tools require Pro or higher.
+The skills ask before anything that changes who gets paged or what is monitored. Read and write tools work on every plan, including Free, with the same plan limits as the DeepUptime API; tools for paid features (per-probe network diagnostics, incident analytics, opening or extending maintenance windows, creating or changing on-call overrides and cover requests) need a plan that includes them.

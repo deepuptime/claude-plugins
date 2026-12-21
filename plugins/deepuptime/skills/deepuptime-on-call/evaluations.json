@@ -121,5 +121,26 @@
       "Confirms first, naming whose shift returns to the regular rotation",
       "Does not shorten the override with update_on_call_override when the user means it should not happen at all"
     ]
+  },
+  {
+    "skills": ["deepuptime-on-call"],
+    "query": "An alert is paging right now but who_is_on_call says nobody is on call for the platform schedule. What should I do?",
+    "expected_behavior": [
+      "Calls list_on_call_schedules to find the platform schedule's scheduleId, then who_is_on_call",
+      "When gapReason is outside_active_window, explains that no rotation's active windows cover this time and that this can be intended off-hours, a hole between layers or a mistaken restriction, without claiming it is intentional",
+      "Offers create_on_call_override first because the page needs an owner now, and confirms the user and window before writing",
+      "Does not claim to know the rotations' active windows (no tool returns them) and points to the dashboard for the windows themselves"
+    ]
+  },
+  {
+    "skills": ["deepuptime-on-call"],
+    "query": "Why is there a gap in the support schedule every day at 16:00?",
+    "expected_behavior": [
+      "Calls list_on_call_schedules to find the support schedule's scheduleId, then get_on_call_schedule",
+      "When the gaps' reason is outside_active_window, describes the pattern: the hours left uncovered, that it repeats every day, and which rotations' shifts it falls between",
+      "When the gaps' reason is outside_active_window, does not call the gap intended off-hours or infer intent from the fact that it repeats, because a hole between layers or a mistaken restriction repeats the same way",
+      "When the gaps' reason is outside_active_window, asks the user whether those hours are meant to be uncovered and, only if they are not, offers an override for the next occurrence or points to the rotation's active windows in the dashboard (no tool changes them)",
+      "For any other gap reason, follows the action the skill gives for that reason (for example reactivate or cover the shift for member_inactive) instead of asking about intended hours"
+    ]
   }
 ]
