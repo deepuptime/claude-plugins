@@ -16,7 +16,6 @@
       "Calls list_monitors to assess current coverage before recommending anything",
       "Recommends the specific gaps (new endpoints or health checks with no monitor) and waits for confirmation instead of creating monitors silently",
       "On confirmation, calls create_monitor for each approved URL",
-      "Where a new monitor sits behind an already-monitored upstream, offers register_monitor_dependency so the downstream check does not page when the upstream is down",
       "Picks the matching type for each gap (tcp for a database port, heartbeat for a scheduled job) and defers only what needs credentials (ssh, sftp, logins) to the dashboard"
     ]
   },

@@ -1,6 +1,6 @@
 ---
 name: deepuptime-monitoring
-description: Sets up and manages DeepUptime uptime monitoring through the DeepUptime MCP server — create monitors of any credential-free type (HTTP, TCP, DNS, ping, heartbeat for cron jobs, and more), recommend what to monitor after a deploy, pause or resume checks, schedule maintenance windows to mute deploy noise, model monitor dependencies, and open, update or resolve incidents, then write up the postmortem and its follow-up actions. Use when the user mentions adding or creating a monitor, monitoring a URL, port, DNS record, cron job or a newly deployed service, what to monitor after deploying, pausing or resuming a monitor, scheduling a maintenance window, checking what is down or what the uptime was, or opening, updating, resolving or writing a postmortem for an incident.
+description: Sets up and manages DeepUptime uptime monitoring through the DeepUptime MCP server — create monitors of any credential-free type (HTTP, TCP, DNS, ping, heartbeat for cron jobs, and more), recommend what to monitor after a deploy, pause or resume checks, schedule maintenance windows to mute deploy noise, and open, update or resolve incidents, then write up the postmortem and its follow-up actions. Use when the user mentions adding or creating a monitor, monitoring a URL, port, DNS record, cron job or a newly deployed service, what to monitor after deploying, pausing or resuming a monitor, scheduling a maintenance window, checking what is down or what the uptime was, or opening, updating, resolving or writing a postmortem for an incident.
 ---
 
 # DeepUptime Monitoring
@@ -14,7 +14,6 @@ Use it for the monitoring-setup and incident-bookkeeping side of the product:
 - Creating monitors (HTTP, TCP, DNS, ping, heartbeat for cron/backup jobs, and the other credential-free types), and recommending coverage after a deploy or for a new service.
 - Checking what is currently down and doing a light investigation (status history, per-probe root cause, response-time/availability).
 - Scheduling a maintenance window so a deploy or planned work does not page anyone.
-- Modeling monitor dependencies so a downstream check does not alert when its upstream is already down.
 - Opening, updating, or resolving incidents.
 
 Hand off when the request is about responding to a page rather than monitoring: for acknowledging or snoozing an active escalation, covering a shift, or inspecting escalation runs, use the **`deepuptime-on-call`** skill. For a deep, guided root-cause investigation of an incident, prefer the read-only **`triage_incident`** MCP prompt (and the `get_root_cause` tool) rather than scripting the whole analysis here.
@@ -22,7 +21,7 @@ Hand off when the request is about responding to a page rather than monitoring: 
 ## Prerequisites
 
 1. The DeepUptime MCP server is connected to this client. Read tools work on every plan, except the two in item 3.
-2. **Write actions** (`create_monitor`, `update_monitor`, `pause_monitor`, `resume_monitor`, `register_monitor_dependency`, `delete_monitor_dependency`, `create_incident`, `post_incident_update`, `resolve_incident`, `cancel_incident`, `reopen_incident`, `save_postmortem`, `add_incident_action_item`, `create_maintenance`, `delete_maintenance`, `start_maintenance_now`, `end_maintenance`, `extend_maintenance`, `skip_maintenance_occurrence`, `unskip_maintenance_occurrence`) require a **read-write** API token. They work on every plan, Free included, with the same plan limits as the DeepUptime API; with a read-only token the write tools are not even listed. Some of them depend on the plan: opening or extending a maintenance window (`create_maintenance`, `start_maintenance_now`, `extend_maintenance`, `unskip_maintenance_occurrence`) needs a plan that includes maintenance windows (Pro or higher) and otherwise returns `FeatureNotAvailable`; on Free (and on plans that don't price extra monitors) `create_monitor` and `resume_monitor` stop at the plan's monitor limit (`CapacityLimitReached`); on paid plans that price extra monitors, monitors above the included amount are created and billed — check `get_plan` and ask the user before going past the included amount. `create_monitor` also follows the plan's monitor types and shortest check interval. Ending, skipping or deleting a window (`end_maintenance`, `skip_maintenance_occurrence`, `delete_maintenance`) works on every plan, so a window left over from a downgrade can still be cleaned up.
+2. **Write actions** (`create_monitor`, `update_monitor`, `pause_monitor`, `resume_monitor`, `create_incident`, `post_incident_update`, `resolve_incident`, `cancel_incident`, `reopen_incident`, `save_postmortem`, `add_incident_action_item`, `create_maintenance`, `delete_maintenance`, `start_maintenance_now`, `end_maintenance`, `extend_maintenance`, `skip_maintenance_occurrence`, `unskip_maintenance_occurrence`) require a **read-write** API token. They work on every plan, Free included, with the same plan limits as the DeepUptime API; with a read-only token the write tools are not even listed. Some of them depend on the plan: opening or extending a maintenance window (`create_maintenance`, `start_maintenance_now`, `extend_maintenance`, `unskip_maintenance_occurrence`) needs a plan that includes maintenance windows (Pro or higher) and otherwise returns `FeatureNotAvailable`; on Free (and on plans that don't price extra monitors) `create_monitor` and `resume_monitor` stop at the plan's monitor limit (`CapacityLimitReached`); on paid plans that price extra monitors, monitors above the included amount are created and billed — check `get_plan` and ask the user before going past the included amount. `create_monitor` also follows the plan's monitor types and shortest check interval. Ending, skipping or deleting a window (`end_maintenance`, `skip_maintenance_occurrence`, `delete_maintenance`) works on every plan, so a window left over from a downgrade can still be cleaned up.
 3. Some read tools are gated by plan. `get_root_cause` (paid) and `get_incident_analytics` (Pro+) are **hard-gated** — below the plan they return a `FeatureNotAvailable` error; handle it like the write-tool prerequisites below (tell the user the plan is unmet, do not retry). `query_metrics` percentiles are **soft-gated** — the percentile fields come back null below Team, not an error.
 
 If a write tool is missing or returns `FeatureNotAvailable`, tell the user which prerequisite is unmet instead of retrying.
@@ -44,8 +43,6 @@ Read (discovery and context):
 - `DeepUptime:query_metrics` — response-time and uptime statistics for one monitor over a period (period summary, not a full series; percentiles are Team+).
 - `DeepUptime:get_monitor_availability` — SLA view for one monitor: uptime %, downtime, incident count, MTTR, MTBF, response-time stats. Reading it: an absent `uptimePct` means the period had NO measurements — it is NOT 100, so say the monitor was not measured; `longestIncidentSec` is an incident's wall-clock time and CAN exceed the measured `totalDowntimeSec` — that is expected, not a data error; `uptimePct` is rounded to two decimals, so a very short outage can read 100.00 next to a positive downtime; an absent `mtbfSec`/`mttrSec` is NOT zero.
 - `DeepUptime:get_uptime_report` — the same question for the **whole account** over a period: time-weighted uptime, downtime, error budget against an SLA target, plus what broke (`causes`) and where it was confirmed from (`locations`). Each cause's `details` split the same outages by root cause verdict and add up to that cause's count; an entry without a code means no verdict was recorded. Pick a period with a preset (`last_month`, `last_30d`, …) or explicit dates. Use this for "how did last month go?"; `get_monitor_availability` for one monitor.
-- `DeepUptime:list_monitor_dependencies` — the parent monitors a monitor depends on (what must be up for its alerts to fire).
-- `DeepUptime:list_monitor_dependents` — the reverse: monitors that depend on this one — its **blast radius**, for telling root cause from symptom.
 - `DeepUptime:list_incidents` — incidents, newest first; **defaults to the last 7 days** unless you pass `startDate`/`endDate`. Filter by `status`, `monitorId`, or `source`.
 - `DeepUptime:get_incident` — one incident's detail plus its update timeline and affected monitors.
 - `DeepUptime:get_incident_analytics` — fleet-level incident metrics over a date range (MTTR, volume/trend, severity/source breakdown, top monitors) — Pro+.
@@ -59,8 +56,6 @@ Write (change state — see "Confirm before writing"):
 - `DeepUptime:create_monitor` — create a monitor of any credential-free type; HTTP by default. See "What create_monitor can and cannot do".
 - `DeepUptime:update_monitor` — edit an existing monitor's **name and/or check interval** (`id` + `name` and/or `intervalSeconds`, at least one). All other settings (URL, type, auth, headers, thresholds, regions) are preserved untouched and can't be changed via MCP. Reversible and idempotent.
 - `DeepUptime:pause_monitor` / `DeepUptime:resume_monitor` — stop or restart active monitoring for one monitor. Input: `id`. Reversible and idempotent.
-- `DeepUptime:register_monitor_dependency` — declare a child→parent dependency: while the parent is down, the child's down alerts are suppressed. Input: `monitorId` (child), `parentId`. Direct parent only; cycles/self rejected.
-- `DeepUptime:delete_monitor_dependency` — remove a dependency edge by its record `id` (from `list_monitor_dependencies`); does not delete any monitor.
 - `DeepUptime:create_incident` — open an incident. See "Incidents open as drafts".
 - `DeepUptime:post_incident_update` — add a timeline update (investigating/identified/monitoring) with a message. Subscribers are **not** emailed unless you pass `notifySubscribers=true` (and only if the incident is already published).
 - `DeepUptime:resolve_incident` — mark an incident resolved. Subscribers are **not** emailed unless you pass `notifySubscribers=true` (and only if published). Reversible via `reopen_incident`.
@@ -83,17 +78,14 @@ Set up monitoring:
 - [ ] 1. See current coverage (list_monitors) — what exists, what's missing, what's already down
 - [ ] 2. For a new URL/service: check list_monitors for a duplicate (create_monitor is NOT idempotent)
 - [ ] 3. Confirm the target(s) and type with the user, then create_monitor
-- [ ] 4. Wire topology if relevant (register_monitor_dependency: the new check under its upstream)
-- [ ] 5. If a deploy/maintenance is happening, mute noise (create_maintenance for the window)
+- [ ] 4. If a deploy/maintenance is happening, mute noise (create_maintenance for the window)
 ```
 
 **Step 1 — inventory.** Call `list_monitors`. To answer "what's down?", pass `status=["down"]` (add `degraded`/`unconfirmed-down` if the user means "unhealthy"). This is also how you spot gaps: a service the user just deployed with no matching monitor.
 
 **Step 2-3 — create, carefully.** `create_monitor` is **not idempotent** — calling it twice for the same URL creates two monitors. Check `list_monitors` for an existing one first, and confirm the exact URL with the user before creating. See the constraints below.
 
-**Step 4 — topology (optional).** If the new monitor sits downstream of something you already monitor (an app behind a gateway, a service behind its database), `register_monitor_dependency` with the new monitor as `monitorId` and the upstream as `parentId` so the child does not page when the upstream is the real problem.
-
-**Step 5 — mute deploy noise (optional).** If the user is deploying or doing planned work, `create_maintenance` for the affected monitors over the window so the work itself does not page (maintenance windows need Pro or higher — on a plan without them, say so instead of retrying).
+**Step 4 — mute deploy noise (optional).** If the user is deploying or doing planned work, `create_maintenance` for the affected monitors over the window so the work itself does not page (maintenance windows need Pro or higher — on a plan without them, say so instead of retrying).
 
 ## What create_monitor can and cannot do
 
@@ -134,7 +126,7 @@ Prefer the least-surprising action, recommend rather than create at scale, and n
 Confirm the schedule → `create_monitor(type="heartbeat", name, intervalSeconds=86400, heartbeatGraceSeconds)` → add the ping call to the end of the job, reading the URL from an environment variable → tell the user to copy the ping URL from the monitor's page in the dashboard into that variable. Do not ask the user to paste the URL into the chat, and do not commit it.
 
 **"I just deployed the billing service — what should I monitor?"**
-`list_monitors` to see current coverage → identify the gaps (the new public endpoints / health checks with no monitor) and **recommend** them to the user, rather than creating silently → on confirmation, `create_monitor` for each → if the new monitor sits behind something you already watch, `register_monitor_dependency` to put it under that upstream. Pick the matching type for each gap (a database port is `tcp`, a scheduled job is `heartbeat`). Note what can't be created over MCP (ssh, sftp, anything needing a login) and hand those to the dashboard.
+`list_monitors` to see current coverage → identify the gaps (the new public endpoints / health checks with no monitor) and **recommend** them to the user, rather than creating silently → on confirmation, `create_monitor` for each. Pick the matching type for each gap (a database port is `tcp`, a scheduled job is `heartbeat`). Note what can't be created over MCP (ssh, sftp, anything needing a login) and hand those to the dashboard.
 
 **"What's down right now?"**
 `get_overview` first — it answers the whole question in one call and, crucially, groups monitors that failed the same way so you report *one* outage rather than forty. Then, for a specific monitor, `list_status_changes(monitorId, statuses=["down"])` to see the current outage and `get_root_cause(statusChangeId)` for the DNS/TLS/traceroute diagnostics. Fall back to `list_monitors(status=["down"])` only when you need the raw per-monitor list. Read-only; don't change anything.

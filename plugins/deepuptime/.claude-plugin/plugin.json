@@ -1,7 +1,7 @@
 {
   "name": "deepuptime",
   "description": "DeepUptime uptime monitoring and on-call operations through the DeepUptime MCP server — create and manage monitors, find who is on call, acknowledge or snooze escalation pages, and cover shifts. Read and write tools work on every plan, Free included, with the same plan limits as the DeepUptime API; tools for paid features (per-probe network diagnostics, incident analytics, opening or extending maintenance windows, creating or changing on-call overrides and cover requests) need a plan that includes them.",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "author": {
     "name": "IrmakTech",
     "url": "https://deepuptime.com"
